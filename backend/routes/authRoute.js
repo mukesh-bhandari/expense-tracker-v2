@@ -333,14 +333,7 @@ router.get("/verify", authenticateUser, async (req, res) => {
       },
     });
   } catch (error) {
-    res.json({
-      message: "User authenticated",
-      user: {
-        id: req.user.id,
-        username: req.user.username,
-        email: null,
-      },
-    });
+    serverError(res, error, "Failed to verify user");
   }
 });
 

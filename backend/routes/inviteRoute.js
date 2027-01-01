@@ -49,7 +49,7 @@ router.post("/send-invite", authenticateUser, async (req, res) => {
   }
 });
 
-router.get("/verify-token", inviteVerifyLimiter, async (req, res) => {
+router.get("/verify-token", inviteVerifyLimiter, authenticateUser, async (req, res) => {
   const { token, email, roomId } = req.query;
 
   try {
