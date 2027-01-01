@@ -11,7 +11,7 @@ export function verifyAuth(): Promise<VerifyResponse> {
 }
 
 export function login(payload: {
-  username: string
+  email: string
   password: string
   keepSignedIn: boolean
 }): Promise<{ message: string; user: User }> {

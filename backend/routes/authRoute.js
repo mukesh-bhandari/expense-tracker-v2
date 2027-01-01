@@ -238,16 +238,21 @@ router.post("/signup", async (req, res) => {
   }
 });
 
+const loginSchema = z.object({
+  email: z.string().email("Invalid email address"),
+  password: z.string().min(1, "Password is required"),
+});
+
 router.post("/login", loginLimiter, async (req, res) => {
   const parsed = loginSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ error: parsed.error.issues[0].message });
   }
-  const { username, password } = parsed.data;
+  const { email, password } = parsed.data;
 
   try {
-    const result = await pool.query("SELECT * FROM users WHERE username = $1", [
-      username,
+    const result = await pool.query("SELECT * FROM users WHERE gmail = $1", [
+      email,
     ]);
 
     if (result.rows.length === 0) {

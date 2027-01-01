@@ -1,12 +1,12 @@
 import { useState, type FormEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { User, Lock, LogIn, Eye, EyeOff } from 'lucide-react'
+import { Mail, Lock, LogIn, Eye, EyeOff } from 'lucide-react'
 import { useAuth } from '../../hooks/useAuth'
 import { login } from '../../api/auth'
 
 function Login() {
-  const [username, setUsername] = useState('')
+  const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [keepSignedIn] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
@@ -24,7 +24,7 @@ function Login() {
     setIsLoading(true)
 
     try {
-      const data = await login({ username, password, keepSignedIn })
+      const data = await login({ email, password, keepSignedIn })
       // Update auth context immediately after successful login
       setIsAuthenticated(true)
       if (data.user) setUser(data.user)
@@ -58,24 +58,24 @@ function Login() {
         {/* Login Form */}
         <div className="expense-form p-8">
           <form onSubmit={handleSubmit} className="space-y-6">
-            {/* Username Field */}
+            {/* Email Field */}
             <div>
               <label
-                htmlFor="username"
+                htmlFor="email"
                 className="block text-sm font-medium text-muted-foreground mb-2"
               >
-                Username
+                Email
               </label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <User className="text-muted-foreground" size={14} />
+                  <Mail className="text-muted-foreground" size={14} />
                 </div>
                 <input
-                  id="username"
-                  type="text"
-                  placeholder="Enter your username"
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
+                  id="email"
+                  type="email"
+                  placeholder="Enter your email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
                   required
                   className="input-financial w-full pl-10 pr-4 py-3 text-sm font-medium"
                   disabled={isLoading}
@@ -122,7 +122,7 @@ function Login() {
 
             <div className="flex justify-between  mt-4">
               <div>
-                <p className="text-sm text-muted-foreground">Dont have an account?</p>
+                <p className="text-sm text-muted-foreground">Don't have an account?</p>
                 <button
                   onClick={() => {
                     // Preserve redirect parameters when navigating to signup
@@ -153,7 +153,7 @@ function Login() {
             {/* Submit Button */}
             <button
               type="submit"
-              disabled={isLoading || !username || !password}
+              disabled={isLoading || !email || !password}
               className="btn-primary-expense w-full cursor-pointer py-3 text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isLoading ? (
