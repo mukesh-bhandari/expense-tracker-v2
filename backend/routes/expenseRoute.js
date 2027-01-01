@@ -187,6 +187,7 @@ router.get("/:roomId/get-expenses", authenticateUser, authorizeRoomMember, async
 
 router.post("/:roomId/save-states", authenticateUser, authorizeRoomMember, async (req, res) => {
   const { roomId } = req.params;
+  const userId = req.user.id;
 
   const parsed = saveStatesSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -202,7 +203,7 @@ router.post("/:roomId/save-states", authenticateUser, authorizeRoomMember, async
     // Validate all expenses belong to this room
     const expenseIds = expenses.map((e) => e.id);
     const ownershipResult = await client.query(
-      `SELECT id FROM expenses WHERE id = ANY($1) AND room_id = $2`,
+      `SELECT id, paid_by FROM expenses WHERE id = ANY($1) AND room_id = $2`,
       [expenseIds, roomId]
     );
 
@@ -221,11 +222,51 @@ router.post("/:roomId/save-states", authenticateUser, authorizeRoomMember, async
       splitsOwnershipResult.rows.map((row) => [row.id, row.expense_id])
     );
 
+    // Build a map of expenseId -> paid_by (creator)
+    const expenseCreatorMap = {};
+    ownershipResult.rows.forEach(row => {
+      expenseCreatorMap[row.id] = row.paid_by;
+    });
+
+    // Fetch all expense shares being modified to verify ownership
+    const allSplitIds = expenses.flatMap(e => e.splits.map(s => s.id));
+    const sharesResult = await client.query(
+      `SELECT es.id, es.expense_id, es.user_id, e.paid_by
+       FROM expense_shares es
+       JOIN expenses e ON es.expense_id = e.id
+       WHERE es.id = ANY($1)`,
+      [allSplitIds]
+    );
+
+    // Verify each split modification is authorized
     for (const expense of expenses) {
+      const expenseCreator = expenseCreatorMap[expense.id];
+      const isCreator = expenseCreator === userId;
+
       for (const split of expense.splits) {
         if (splitOwnerMap.get(split.id) !== expense.id) {
           try { await client.query("ROLLBACK"); } catch (_) {}
           return res.status(403).json({ error: "One or more splits do not belong to their claimed expense" });
+        }
+
+        const share = sharesResult.rows.find(s => s.id === split.id);
+        if (!share) {
+          try { await client.query("ROLLBACK"); } catch (_) {}
+          return res.status(403).json({ error: `Share ${split.id} not found` });
+        }
+
+        const isShareOwner = share.user_id === userId;
+        const isPaidOnlyChange = split.amount_owed === share.amount_owed && split.is_paid !== share.is_paid;
+
+        // Authorization rules:
+        // - Expense creator can modify any split (amount_owed and is_paid)
+        // - Share owner can only modify their own is_paid
+        // - Others cannot modify
+        if (!isCreator && !(isShareOwner && isPaidOnlyChange)) {
+          try { await client.query("ROLLBACK"); } catch (_) {}
+          return res.status(403).json({ 
+            error: "Unauthorized to modify this share. Only the expense creator can change amounts; share owners can only mark their own share as paid." 
+          });
         }
       }
     }
@@ -239,6 +280,15 @@ router.post("/:roomId/save-states", authenticateUser, authorizeRoomMember, async
         splitIdArray.push(split.id);
         amountOwedArray.push(split.amount_owed);
         isPaidArray.push(split.is_paid);
+      }
+    }
+
+    // Update transaction_complete status for expenses (only creator can do this)
+    for (const expense of expenses) {
+      const expenseCreator = expenseCreatorMap[expense.id];
+      if (expenseCreator !== userId) {
+        try { await client.query("ROLLBACK"); } catch (_) {}
+        return res.status(403).json({ error: "Only the expense creator can update transaction status" });
       }
     }
 
@@ -275,11 +325,28 @@ router.post("/:roomId/save-states", authenticateUser, authorizeRoomMember, async
 
 router.delete("/:roomId/:expenseId", authenticateUser, authorizeRoomMember, async (req, res) => {
   const { roomId, expenseId } = req.params;
+  const userId = req.user.id;
 
   let client;
   try {
     client = await pool.connect();
     await client.query("BEGIN");
+
+    // Check if user owns the expense
+    const expenseResult = await client.query(
+      `SELECT paid_by FROM expenses WHERE id = $1 AND room_id = $2`,
+      [expenseId, roomId]
+    );
+
+    if (expenseResult.rows.length === 0) {
+      try { await client.query("ROLLBACK"); } catch (_) {}
+      return res.status(404).json({ error: "Expense not found" });
+    }
+
+    if (expenseResult.rows[0].paid_by !== userId) {
+      try { await client.query("ROLLBACK"); } catch (_) {}
+      return res.status(403).json({ error: "Only the expense creator can delete this expense" });
+    }
 
     // Delete expense shares first (foreign key constraint)
     await client.query(
@@ -288,15 +355,10 @@ router.delete("/:roomId/:expenseId", authenticateUser, authorizeRoomMember, asyn
     );
 
     // Delete the expense
-    const result = await client.query(
-      `DELETE FROM expenses WHERE id = $1 AND room_id = $2 RETURNING id`,
+    await client.query(
+      `DELETE FROM expenses WHERE id = $1 AND room_id = $2`,
       [expenseId, roomId]
     );
-
-    if (result.rows.length === 0) {
-      try { await client.query("ROLLBACK"); } catch (_) {}
-      return res.status(404).json({ error: "Expense not found" });
-    }
 
     await client.query("COMMIT");
     res.json({ message: "Expense deleted successfully" });

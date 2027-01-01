@@ -9,5 +9,10 @@
       "entrypoint": "backend",
       "routePrefix": "/api"
     }
+  },
+  "build": {
+    "env": {
+      "NODE_ENV": "production"
+    }
   }
 }
