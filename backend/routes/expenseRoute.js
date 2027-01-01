@@ -33,14 +33,12 @@ const saveStatesSchema = z.object({
             })
           )
           .min(1),
-      })
     )
     .min(1),
 });
 
 router.post("/:roomId/add-expenses", authenticateUser, authorizeRoomMember, async (req, res) => {
   const { roomId } = req.params;
-
   const parsed = addExpenseSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ error: parsed.error.issues[0].message });
@@ -74,7 +72,6 @@ router.post("/:roomId/add-expenses", authenticateUser, authorizeRoomMember, asyn
       return res.status(400).json({ error: "paidBy must be a member of this room" });
     }
 
-    // Calculate share with rounding - equal for all, remainder up to 0.1 accepted
     const memberCount = members.length;
     const roundedShare = Math.round((priceNum / memberCount) * 100) / 100;
     const remainder = Math.round((priceNum - roundedShare * memberCount) * 100) / 100;
@@ -152,19 +149,19 @@ router.get("/:roomId/get-expenses", authenticateUser, authorizeRoomMember, async
   try {
     const expensesResult = await pool.query(
       `SELECT e.id, e.room_id, e.item, e.price, e.paid_by, e.bs_date, u.username as paid_by_username
-      FROM expenses e
-      JOIN users u ON e.paid_by = u.id
-      WHERE e.room_id = $1 AND e.transaction_complete = false
-      ORDER BY e.created_at DESC`,
+       FROM expenses e
+       JOIN users u ON e.paid_by = u.id
+       WHERE e.room_id = $1 AND e.transaction_complete = false
+       ORDER BY e.created_at DESC`,
       [roomId]
     );
     const expenseIds = expensesResult.rows.map((exp) => exp.id);
 
     const splitsResult = await pool.query(
       `SELECT  es.id, es.expense_id, es.user_id, es.amount_owed, es.is_paid, u.username as user_username
-      FROM expense_shares es
-      JOIN users u ON es.user_id = u.id
-      WHERE es.expense_id = ANY($1)`,
+       FROM expense_shares es
+       JOIN users u ON es.user_id = u.id
+       WHERE es.expense_id = ANY($1)`,
       [expenseIds]
     );
 
@@ -373,79 +370,12 @@ router.delete("/:roomId/:expenseId", authenticateUser, authorizeRoomMember, asyn
 });
 
 module.exports = router;
+```
 
+Now let me also check if there are any other obvious dead code. Let me search for commented out code blocks in other files.
 
-
-// [
-//   {
-//     "id": 1,
-//     "room_id": 5,
-//     "item": "Dinner",
-//     "price": "1500.00",
-//     "paid_by": 2,
-//     "bs_date": "2082-11-05",
-//     "paid_by_username": "mukesh",
-//     "splits": [
-//       {
-//         "id": 1,
-//         "expense_id": 1,
-//         "user_id": 2,
-//         "amount_owed": "375.00",
-//         "is_paid": true,
-//         "user_username": "mukesh"
-//       },
-//       {
-//         "id": 2,
-//         "expense_id": 1,
-//         "user_id": 3,
-//         "amount_owed": "375.00",
-//         "is_paid": false,
-//         "user_username": "aadarsh"
-//       },
-//       {
-//         "id": 3,
-//         "expense_id": 1,
-//         "user_id": 4,
-//         "amount_owed": "375.00",
-//         "is_paid": false,
-//         "user_username": "kushal"
-//       },
-//       {
-//         "id": 4,
-//         "expense_id": 1,
-//         "user_id": 5,
-//         "amount_owed": "375.00",
-//         "is_paid": false,
-//         "user_username": "niraj"
-//       }
-//     ]
-//   },
-//   {
-//     "id": 2,
-//     "room_id": 5,
-//     "item": "Movie",
-//     "price": "800.00",
-//     "paid_by": 3,
-//     "bs_date": "2082-11-06",
-//     "paid_by_username": "aadarsh",
-//     "splits": [
-//       {
-//         "id": 5,
-//         "expense_id": 2,
-//         "user_id": 2,
-//         "amount_owed": "200.00",
-//         "is_paid": false,
-//         "user_username": "mukesh"
-//       },
-//       {
-
-//         "id": 6,
-//         "expense_id": 2,
-//         "user_id": 3,
-//         "amount_owed": "200.00",
-//         "is_paid": true,
-//         "user_username": "aadarsh"
-//       }
-//     ]
-//   }
-// ]
+Let me search for "TODO" comments or similar patterns:
+<tool_call>
+<function=grep>
+<parameter=path>
+E:\codes\expense-tracker-v2
