@@ -1,35 +1,32 @@
 import { useState, type FormEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
+import { ArrowRight, Lock, Mail, ShieldCheck } from 'lucide-react'
 import { toast } from 'sonner'
-import { Mail, Lock, LogIn, Eye, EyeOff } from 'lucide-react'
-import { useAuth } from '../../hooks/useAuth'
 import { login } from '../../api/auth'
+import { useAuth } from '../../hooks/useAuth'
+import { AuthLayout, Button, Field, PasswordField } from '../../components/ui'
 
 function Login() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [keepSignedIn] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
-  const [showPassword, setShowPassword] = useState(false)
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const { setIsAuthenticated, setUser } = useAuth()
 
-  // Get redirect URL from search params
   const encodedRedirect = searchParams.get('redirect')
   const redirectUrl = encodedRedirect ? decodeURIComponent(encodedRedirect) : null
 
-  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault()
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (isLoading) return
     setIsLoading(true)
-
     try {
       const data = await login({ email, password, keepSignedIn })
-      // Update auth context immediately after successful login
       setIsAuthenticated(true)
       if (data.user) setUser(data.user)
       toast.success('Welcome back!')
-      // Redirect to the stored URL or rooms if no redirect was provided
       navigate(redirectUrl || '/rooms')
     } catch (error) {
       console.error('Error logging in:', error)
@@ -39,161 +36,101 @@ function Login() {
     }
   }
 
+  const goToSignup = () => {
+    const params = new URLSearchParams()
+    if (redirectUrl) params.set('redirect', encodeURIComponent(redirectUrl))
+    navigate(params.toString() ? `/signup?${params.toString()}` : '/signup')
+  }
+
   return (
-    <div className="min-h-screen page-shell flex items-center justify-center px-4 py-12">
-      <div className="page-shell-content w-full max-w-md">
-        {/* Header */}
-        <div className="text-center mb-8">
-          <div className="w-16 h-16 bg-primary rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-md">
-            <LogIn className="text-primary-foreground" size={24} />
+    <AuthLayout>
+      <div>
+        <h1 className="text-[32px] font-semibold leading-[1.1] tracking-[-0.03em] text-ink">
+          Welcome back.
+        </h1>
+        <p className="mt-3 text-[13.5px] leading-[1.55] text-muted">
+          Sign in to keep your shared expenses
+          <br className="hidden sm:block" /> and balances in sync.
+        </p>
+      </div>
+
+      <form onSubmit={handleSubmit} className="mt-8 space-y-4" noValidate>
+        <Field
+          label="Email"
+          type="email"
+          placeholder="you@gmail.com"
+          icon={<Mail size={16} />}
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+          autoComplete="email"
+          disabled={isLoading}
+          required
+          autoFocus
+        />
+
+        <div>
+          <PasswordField
+            label="Password"
+            placeholder="Enter your password"
+            icon={<Lock size={16} />}
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            autoComplete="current-password"
+            disabled={isLoading}
+            required
+          />
+          <div className="mt-2 flex justify-end">
+            <button
+              type="button"
+              onClick={() => navigate('/forgot-password')}
+              className="rounded-md text-[11.5px] font-semibold text-pine hover:text-pine-dark"
+            >
+              Forgot password?
+            </button>
           </div>
-          <h1 className="text-3xl font-bold text-foreground mb-2">
-            Welcome Back
-          </h1>
-          <p className="text-muted-foreground">
-            Sign in to your expense tracker account
+        </div>
+
+        <Button
+          type="submit"
+          size="lg"
+          fullWidth
+          loading={isLoading}
+          disabled={!email || !password}
+          iconRight={!isLoading ? <ArrowRight size={17} /> : undefined}
+        >
+          {isLoading ? 'Signing in…' : 'Sign in'}
+        </Button>
+      </form>
+
+      <div className="mt-6 flex items-center gap-3">
+        <span className="h-px flex-1 bg-line" />
+        <span className="text-[10.5px] text-muted">or</span>
+        <span className="h-px flex-1 bg-line" />
+      </div>
+
+      <div className="mt-5 text-center">
+        <p className="text-xs text-muted">New to ExpenseTracker?</p>
+        <Button variant="secondary" fullWidth className="mt-3 bg-transparent" onClick={goToSignup}>
+          Create an account
+        </Button>
+      </div>
+
+      <div className="mt-7 flex items-center gap-3 rounded-[20px] bg-deep px-4 py-4 text-paper">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/[0.06] text-lime">
+          <ShieldCheck size={19} />
+        </span>
+        <div>
+          <p className="text-[12.5px] font-semibold">Your rooms stay private</p>
+          <p className="mt-0.5 text-[10.5px] leading-relaxed text-mint2">
+            Only invited members can see expenses and balances.
           </p>
         </div>
-
-        {/* Login Form */}
-        <div className="expense-form p-8">
-          <form onSubmit={handleSubmit} className="space-y-6">
-            {/* Email Field */}
-            <div>
-              <label
-                htmlFor="email"
-                className="block text-sm font-medium text-muted-foreground mb-2"
-              >
-                Email
-              </label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <Mail className="text-muted-foreground" size={14} />
-                </div>
-                <input
-                  id="email"
-                  type="email"
-                  placeholder="Enter your email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                  className="input-financial w-full pl-10 pr-4 py-3 text-sm font-medium"
-                  disabled={isLoading}
-                />
-              </div>
-            </div>
-
-            {/* Password Field */}
-            <div>
-              <label
-                htmlFor="password"
-                className="block text-sm font-medium text-muted-foreground mb-2"
-              >
-                Password
-              </label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <Lock className="text-muted-foreground" size={14} />
-                </div>
-                <input
-                  id="password"
-                  type={showPassword ? 'text' : 'password'}
-                  placeholder="Enter your password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                  className="input-financial w-full pl-10 pr-10 py-3 text-sm font-medium"
-                  disabled={isLoading}
-                />
-                <button
-                  type="button"
-                  className="absolute inset-y-0 right-0 pr-3 flex items-center"
-                  onClick={() => setShowPassword(!showPassword)}
-                  disabled={isLoading}
-                >
-                  {showPassword ? (
-                    <EyeOff className="text-muted-foreground hover:text-foreground transition-colors duration-200" size={14} />
-                  ) : (
-                    <Eye className="text-muted-foreground hover:text-foreground transition-colors duration-200" size={14} />
-                  )}
-                </button>
-              </div>
-            </div>
-
-            <div className="flex justify-between  mt-4">
-              <div>
-                <p className="text-sm text-muted-foreground">Don't have an account?</p>
-                <button
-                  onClick={() => {
-                    // Preserve redirect parameters when navigating to signup
-                    const signupParams = new URLSearchParams()
-                    if (redirectUrl) {
-                      signupParams.set('redirect', encodeURIComponent(redirectUrl))
-                    }
-                    const signupUrl = signupParams.toString() ? `/signup?${signupParams.toString()}` : '/signup'
-                    navigate(signupUrl)
-                  }}
-                  type="button"
-                  className="text-sm text-primary hover:text-primary/80 font-medium transition-colors duration-200 mt-2"
-                >
-                  Create an account
-                </button>
-              </div>
-              <div className="">
-                <button
-                  type="button"
-                  onClick={() => navigate('/forgot-password')}
-                  className="text-sm text-primary hover:text-primary/80 font-medium transition-colors duration-200"
-                >
-                  Forgot Password?
-                </button>
-              </div>
-            </div>
-
-            {/* Submit Button */}
-            <button
-              type="submit"
-              disabled={isLoading || !email || !password}
-              className="btn-primary-expense w-full cursor-pointer py-3 text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {isLoading ? (
-                <span className="flex items-center justify-center gap-2">
-                  <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24">
-                    <circle
-                      className="opacity-25"
-                      cx="12"
-                      cy="12"
-                      r="10"
-                      stroke="currentColor"
-                      strokeWidth="4"
-                      fill="none"
-                    />
-                    <path
-                      className="opacity-75"
-                      fill="currentColor"
-                      d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                    />
-                  </svg>
-                  Signing In...
-                </span>
-              ) : (
-                <span className="flex items-center justify-center gap-2">
-                  <LogIn size={14} />
-                  Sign In
-                </span>
-              )}
-            </button>
-          </form>
-
-          {/* Footer */}
-          <div className="mt-6 text-center">
-            <p className="text-sm text-muted-foreground">
-              Secure login for your expense tracking platform
-            </p>
-          </div>
-        </div>
       </div>
-    </div>
+
+      <p className="mt-6 text-center text-[10px] text-muted">
+        Secure sign-in · invite-only rooms
+      </p>
+    </AuthLayout>
   )
 }
 

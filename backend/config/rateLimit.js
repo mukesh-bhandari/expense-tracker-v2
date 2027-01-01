@@ -30,7 +30,7 @@ const sendCodeEmailLimiter = rateLimit({
   limit: 5,
   keyGenerator: (req) => {
     const email = req.body?.email;
-    return typeof email === "string" ? email.trim().toLowerCase() : req.ip;
+    return typeof email === "string" ? email.trim().toLowerCase() : rateLimit.ipKeyGenerator(req);
   },
   message: tooManyMessage,
 });

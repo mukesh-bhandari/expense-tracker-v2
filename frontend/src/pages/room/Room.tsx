@@ -1,252 +1,251 @@
-import { useState, useEffect, type FormEvent } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { toast } from 'sonner'
-import { Plus, UserPlus, LoaderCircle, Users, ChevronRight } from 'lucide-react'
-import { getMyRooms, createRoom } from '../../api/rooms'
-import { sendInvite } from '../../api/invite'
+import { Plus, RefreshCw, ShieldCheck, Users } from 'lucide-react'
+import { getMyRooms } from '../../api/rooms'
 import type { Room } from '../../types'
+import { useAuth } from '../../hooks/useAuth'
+import { AppShell } from '../../components/layout/AppShell'
+import { CreateRoomSheet, InviteMemberSheet, RoomCard } from '../../components/rooms/RoomSheets'
+import { Avatar, Brand, Button, EmptyState, ErrorState } from '../../components/ui'
+
+type LoadStatus = 'loading' | 'success' | 'error'
+
+function EmptyRoomsIllustration() {
+  return (
+    <div className="relative h-[108px] w-[108px]" aria-hidden="true">
+      <span className="absolute inset-0 rounded-full bg-mint" />
+      <span className="absolute left-1/2 top-1/2 flex h-[60px] w-[60px] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-[#CFE7DB] bg-paper text-pine">
+        <Users size={28} />
+      </span>
+      <span className="absolute right-0 top-1 flex h-7 w-7 items-center justify-center rounded-full bg-lime text-ink">
+        <Plus size={13} strokeWidth={2.4} />
+      </span>
+      <span className="absolute bottom-1 left-0 h-3 w-3 rounded-full bg-lime-soft" />
+      <span className="absolute bottom-2 right-2 h-2 w-2 rounded-full bg-mint2" />
+    </div>
+  )
+}
+
+function RoomsSkeleton() {
+  return (
+    <div aria-hidden="true">
+      <div className="animate-pulse space-y-3">
+        <div className="h-3 w-[250px] rounded-md bg-[#E4EAE4]" />
+        <div className="h-3 w-[190px] rounded-md bg-[#E4EAE4]" />
+        <div className="mt-5 h-[50px] w-full rounded-[16px] bg-[#E3EAE5]" />
+        <div className="flex items-center justify-between pt-2">
+          <div className="h-3 w-[90px] rounded-md bg-[#E4EAE4]" />
+          <div className="h-2.5 w-[44px] rounded-md bg-[#E8ECE8]" />
+        </div>
+      </div>
+      <div className="mt-3 space-y-3">
+        {Array.from({ length: 3 }).map((_, index) => (
+          <div
+            key={index}
+            className="animate-pulse rounded-[20px] border border-line bg-paper p-4"
+          >
+            <div className="flex items-start gap-3">
+              <div className="h-[42px] w-[42px] rounded-[13px] bg-[#EDF0EC]" />
+              <div className="flex-1 space-y-2 pt-1">
+                <div className="h-3 w-[138px] rounded-md bg-[#E6EBE6]" />
+                <div className="h-2.5 w-[82px] rounded-md bg-[#EBEEEA]" />
+              </div>
+              <div className="h-8 w-8 rounded-full bg-[#F1F3F0]" />
+            </div>
+            <div className="mt-4 flex items-center justify-between border-t border-line pt-3">
+              <div className="flex gap-1.5">
+                {[0, 1, 2, 3].map((k) => (
+                  <span key={k} className="h-7 w-7 rounded-full bg-[#E8EDE8]" />
+                ))}
+              </div>
+              <div className="h-8 w-[78px] rounded-[11px] bg-[#EFF2EE]" />
+            </div>
+          </div>
+        ))}
+      </div>
+      <p className="mt-8 flex items-center justify-center gap-2 text-[11px] text-muted">
+        <span className="h-4 w-4 animate-spin rounded-full border-2 border-mint2 border-t-pine" />
+        Loading your rooms…
+      </p>
+    </div>
+  )
+}
 
 function WelcomePage() {
   const [rooms, setRooms] = useState<Room[]>([])
-  const [loading, setLoading] = useState(true)
+  const [status, setStatus] = useState<LoadStatus>('loading')
   const [showCreateDialog, setShowCreateDialog] = useState(false)
-  const [showInviteDialog, setShowInviteDialog] = useState(false)
-  const [selectedRoomId, setSelectedRoomId] = useState<number | null>(null)
-  const [roomName, setRoomName] = useState('')
-  const [inviteEmail, setInviteEmail] = useState('')
-  const [isCreating, setIsCreating] = useState(false)
-  const [isInviting, setIsInviting] = useState(false)
+  const [inviteTarget, setInviteTarget] = useState<Room | null>(null)
   const navigate = useNavigate()
+  const { user } = useAuth()
 
-  // Fetch user's rooms on mount
-  useEffect(() => {
-    fetchRooms()
-  }, [])
-
-  const fetchRooms = async () => {
+  const loadRooms = useCallback(async () => {
+    setStatus('loading')
     try {
-      setLoading(true)
       const data = await getMyRooms()
       setRooms(data)
-    } catch (err) {
-      console.error('Error fetching rooms:', err)
-      toast.error('Failed to load rooms. Please try again.')
-    } finally {
-      setLoading(false)
+      setStatus('success')
+    } catch (error) {
+      console.error('Error fetching rooms:', error)
+      setStatus('error')
     }
-  }
+  }, [])
 
-  const handleCreateRoom = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault()
-    if (!roomName.trim()) {
-      toast.error('Room name cannot be empty')
-      return
-    }
+  useEffect(() => {
+    void loadRooms()
+  }, [loadRooms])
 
-    setIsCreating(true)
-
-    try {
-      const data = await createRoom(roomName)
-      setRooms((prev) => [...prev, data.data])
-      setRoomName('')
-      setShowCreateDialog(false)
-      toast.success('Room created successfully!')
-    } catch (err) {
-      console.error('Error creating room:', err)
-      toast.error(err instanceof Error ? err.message : 'Network error. Please try again.')
-    } finally {
-      setIsCreating(false)
-    }
-  }
-
-  const handleInvite = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault()
-    if (!inviteEmail.trim()) {
-      toast.error('Email cannot be empty')
-      return
-    }
-
-    setIsInviting(true)
-
-    try {
-      await sendInvite({ email: inviteEmail, roomId: selectedRoomId })
-      toast.success(`Invitation sent to ${inviteEmail}`)
-      setInviteEmail('')
-      setShowInviteDialog(false)
-    } catch (err) {
-      console.error('Error sending invite:', err)
-      toast.error(err instanceof Error ? err.message : 'Network error. Please try again.')
-    } finally {
-      setIsInviting(false)
-    }
-  }
-
-  const handleRoomClick = (roomId: number) => {
-    navigate(`/${roomId}/expenses`)
-  }
+  const openRoom = (roomId: number) => navigate(`/${roomId}/expenses`)
 
   return (
-    <div className="min-h-screen page-shell">
-      {/* Header */}
-      <div className="border-b border-border bg-card/95 backdrop-blur-sm shadow-sm">
-        <div className="max-w-6xl mx-auto px-6 py-6">
-          <div className="flex items-center justify-between">
-            <h1 className="text-3xl font-bold text-foreground">ExpenseTracker</h1>
-            <button
-              onClick={() => setShowCreateDialog(true)}
-              className="btn-primary-expense px-4 py-2 text-sm font-semibold"
-            >
-              <Plus size={14} />
-              Create Room
-            </button>
+    <>
+      <AppShell
+        rooms={rooms}
+        roomsLoading={status === 'loading'}
+        roomsError={status === 'error'}
+        onNewRoom={() => setShowCreateDialog(true)}
+      >
+        <div className="mx-auto w-full max-w-[460px] px-5 pb-16 pt-5 sm:px-6 lg:max-w-none lg:px-12 lg:py-8">
+          <div className="flex items-center justify-between lg:hidden">
+            <Brand />
+            <div className="relative">
+              <Avatar name={user?.username || 'You'} size="lg" />
+              <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-canvas bg-paid" />
+            </div>
           </div>
-        </div>
-      </div>
 
-      {/* Main Content */}
-      <div className="max-w-6xl mx-auto px-6 py-12">
-        {loading ? (
-          <div className="flex flex-col items-center justify-center py-16">
-            <LoaderCircle className="text-primary mb-4 animate-spin" size={36} />
-            <p className="text-muted-foreground">Loading your rooms...</p>
+          <div className="mt-6 lg:mt-0">
+            <p className="hidden text-[11px] text-muted lg:block">Workspace / Rooms</p>
+            <p className="mt-0.5 text-[12.5px] text-muted lg:mt-3">
+              Good afternoon, {user?.username || 'there'}
+            </p>
+            <h1 className="mt-1.5 text-[30px] font-semibold leading-tight tracking-[-0.03em] text-ink lg:text-[36px]">
+              Your rooms
+            </h1>
+            <p className="mt-2 text-xs leading-relaxed text-muted lg:mt-2.5 lg:text-[13.5px]">
+              Pick up where you left off, or start something new.
+            </p>
           </div>
-        ) : rooms.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-16 state-panel">
-            <Users className="text-muted-foreground mb-4" size={48} />
-            <h2 className="text-2xl font-semibold text-foreground mb-2">No Rooms Yet</h2>
-            <p className="text-muted-foreground mb-6">Create your first expense tracking room to get started.</p>
-            <button
-              onClick={() => setShowCreateDialog(true)}
-              className="btn-primary-expense px-6 py-3 font-medium"
-            >
-              <Plus size={14} />
-              Create Your First Room
-            </button>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {rooms.map((room) => (
-              <div
-                key={room.room_id}
-                className="state-panel overflow-hidden hover:shadow-md transition-shadow group"
+
+          {status === 'loading' && (
+            <div className="mt-5">
+              <RoomsSkeleton />
+            </div>
+          )}
+
+          {status === 'error' && (
+            <div className="mt-5">
+              <ErrorState
+                title="We couldn’t load your rooms."
+                description="Check your connection and try again. Nothing has been changed."
+                action={
+                  <Button onClick={() => void loadRooms()} icon={<RefreshCw size={15} />}>
+                    Try again
+                  </Button>
+                }
+                hint="Your data is safe — nothing was changed."
+              />
+              <div className="mt-4 flex items-center gap-3 rounded-[18px] border border-dashed border-line2 px-4 py-3">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-mint text-pine">
+                  <ShieldCheck size={15} />
+                </span>
+                <div>
+                  <p className="text-[11.5px] font-semibold text-ink">Still stuck?</p>
+                  <p className="mt-0.5 text-[10px] leading-relaxed text-muted">
+                    Check your connection, then tap Try again.
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {status === 'success' && rooms.length === 0 && (
+            <div className="mt-5 lg:mx-auto lg:max-w-[560px]">
+              <EmptyState
+                title="No rooms yet."
+                description="Create a room for a trip, your flat or a team — then invite the people you split with."
+                action={
+                  <Button icon={<Plus size={16} />} onClick={() => setShowCreateDialog(true)}>
+                    Create your first room
+                  </Button>
+                }
+                hint="It takes less than a minute."
               >
-                {/* Room Header */}
-                <div className="bg-primary p-6 text-primary-foreground">
-                  <h3 className="text-xl font-semibold mb-1">{room.room_name}</h3>
-                  <div className="flex items-center gap-2 text-primary-foreground/80 text-sm">
-                    <Users size={14} />
-                    <span>{room.member_count} member{Number(room.member_count) !== 1 ? 's' : ''}</span>
-                  </div>
-                </div>
+                <EmptyRoomsIllustration />
+              </EmptyState>
+              <p className="mt-5 flex items-center justify-center gap-2 text-[10px] text-muted">
+                <ShieldCheck size={14} />
+                Invite-only rooms keep every tab private.
+              </p>
+            </div>
+          )}
 
-                {/* Room Actions */}
-                <div className="p-4 flex gap-3">
-                  <button
-                    onClick={() => handleRoomClick(room.room_id)}
-                    className="flex-1 flex items-center justify-center gap-2 btn-secondary-expense px-4 py-2 font-medium"
-                  >
-                    Open
-                    <ChevronRight size={14} />
-                  </button>
-                  <button
-                    onClick={() => {
-                      setSelectedRoomId(room.room_id)
-                      setShowInviteDialog(true)
-                    }}
-                    className="flex-1 flex items-center justify-center gap-2 btn-secondary-expense px-4 py-2 font-medium"
-                  >
-                    <UserPlus size={14} />
-                    Invite
-                  </button>
-                </div>
+          {status === 'success' && rooms.length > 0 && (
+            <>
+              <Button
+                fullWidth
+                icon={<Plus size={16} />}
+                className="mt-5 lg:hidden"
+                onClick={() => setShowCreateDialog(true)}
+              >
+                New room
+              </Button>
+
+              <div className="mt-7 flex items-center justify-between">
+                <h2 className="text-[13px] font-semibold text-ink lg:text-[19px]">All rooms</h2>
+                <span className="text-[10.5px] text-muted lg:text-xs">
+                  {rooms.length} room{rooms.length === 1 ? '' : 's'}
+                </span>
               </div>
-            ))}
-          </div>
-        )}
-      </div>
 
-      {/* Create Room Dialog */}
+              <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:gap-5">
+                {rooms.map((room) => (
+                  <RoomCard
+                    key={room.room_id}
+                    room={room}
+                    onOpen={() => openRoom(room.room_id)}
+                    onInvite={() => setInviteTarget(room)}
+                  />
+                ))}
+                <button
+                  type="button"
+                  onClick={() => setShowCreateDialog(true)}
+                  className="hidden items-center gap-4 rounded-[24px] border-[1.5px] border-dashed border-line2 p-6 text-left transition hover:border-pine hover:bg-paper lg:flex"
+                >
+                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-pine-soft text-pine">
+                    <Plus size={20} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[16px] font-semibold text-ink">Start a new room</span>
+                    <span className="mt-1 block text-[11.5px] text-muted">
+                      Invite your people and split the first expense.
+                    </span>
+                  </span>
+                  <span className="flex h-9 w-9 items-center justify-center rounded-full border border-line bg-paper text-ink2">
+                    →
+                  </span>
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      </AppShell>
+
       {showCreateDialog && (
-        <div className="fixed inset-0 modal-backdrop flex items-center justify-center p-4 z-50">
-          <div className="bg-card rounded-xl shadow-xl max-w-md w-full p-6 border border-border">
-            <h2 className="text-2xl font-semibold text-foreground mb-4">Create New Room</h2>
-            <form onSubmit={handleCreateRoom}>
-              <input
-                type="text"
-                placeholder="Room name (e.g., Team Project, Family Expenses)"
-                value={roomName}
-                onChange={(e) => setRoomName(e.target.value)}
-                className="input-financial w-full px-4 py-3 mb-4"
-                disabled={isCreating}
-              />
-              <div className="flex gap-3">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowCreateDialog(false)
-                    setRoomName('')
-                  }}
-                  className="flex-1 px-4 py-2 btn-secondary-expense font-medium"
-                  disabled={isCreating}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="flex-1 px-4 py-2 btn-primary-expense font-medium disabled:opacity-50 flex items-center justify-center gap-2"
-                  disabled={isCreating}
-                >
-                  {isCreating && <LoaderCircle className="animate-spin" size={14} />}
-                  {isCreating ? 'Creating...' : 'Create'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+        <CreateRoomSheet
+          onClose={() => setShowCreateDialog(false)}
+          onCreated={(room) => setRooms((prev) => [...prev, room])}
+        />
       )}
 
-      {/* Invite Dialog */}
-      {showInviteDialog && (
-        <div className="fixed inset-0 modal-backdrop flex items-center justify-center p-4 z-50">
-          <div className="bg-card rounded-xl shadow-xl max-w-md w-full p-6 border border-border">
-            <h2 className="text-2xl font-semibold text-foreground mb-2">Invite Member</h2>
-            <p className="text-muted-foreground mb-4">Send an invitation to join this room</p>
-
-            <form onSubmit={handleInvite}>
-              <input
-                type="email"
-                placeholder="Enter email address"
-                value={inviteEmail}
-                onChange={(e) => setInviteEmail(e.target.value)}
-                className="input-financial w-full px-4 py-3 mb-4"
-                disabled={isInviting}
-              />
-              <div className="flex gap-3">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowInviteDialog(false)
-                    setInviteEmail('')
-                  }}
-                  className="flex-1 px-4 py-2 btn-secondary-expense font-medium"
-                  disabled={isInviting}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="flex-1 px-4 py-2 btn-primary-expense font-medium disabled:opacity-50 flex items-center justify-center gap-2"
-                  disabled={isInviting}
-                >
-                  {isInviting && <LoaderCircle className="animate-spin" size={14} />}
-                  {isInviting ? 'Sending...' : 'Send Invite'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+      {inviteTarget && (
+        <InviteMemberSheet
+          roomId={Number(inviteTarget.room_id)}
+          roomName={inviteTarget.room_name}
+          onClose={() => setInviteTarget(null)}
+        />
       )}
-    </div>
+    </>
   )
 }
 

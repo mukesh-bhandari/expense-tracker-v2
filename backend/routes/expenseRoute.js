@@ -33,6 +33,7 @@ const saveStatesSchema = z.object({
             })
           )
           .min(1),
+    })
     )
     .min(1),
 });
@@ -370,12 +371,3 @@ router.delete("/:roomId/:expenseId", authenticateUser, authorizeRoomMember, asyn
 });
 
 module.exports = router;
-```
-
-Now let me also check if there are any other obvious dead code. Let me search for commented out code blocks in other files.
-
-Let me search for "TODO" comments or similar patterns:
-<tool_call>
-<function=grep>
-<parameter=path>
-E:\codes\expense-tracker-v2
