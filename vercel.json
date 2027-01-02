@@ -1,14 +1,29 @@
 {
   "services": {
     "frontend": {
-      "entrypoint": "frontend",
+      "root": "frontend",
       "framework": "vite"
     },
     "backend": {
-      "entrypoint": "backend",
-      "routePrefix": "/api"
+      "root": "backend"
     }
   },
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": {
+        "type": "service",
+        "service": "backend"
+      }
+    },
+    {
+      "source": "/(.*)",
+      "destination": {
+        "type": "service",
+        "service": "frontend"
+      }
+    }
+  ],
   "build": {
     "env": {
       "NODE_ENV": "production"
